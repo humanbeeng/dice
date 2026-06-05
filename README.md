@@ -1,15 +1,15 @@
-Dice
-===
+DiceDB
+=====
 
-Dice 🎲 is an extremely simple Golang-based in-memory KV store that speaks the Redis dialect.
+DiceDB 🎲 is an extremely simple Golang-based in-memory KV store that speaks the Redis dialect.
 
 > This is not production ready
 
 ## Story
 
-[Arpit Bhayani](https://arpitbhayani.me) started building Dice DB to understand [Redis](https://redis.io/) better.
-He compiled almost all of his learning in a course titled [Redis Internals](https://arpitbhayani.me/redis) that
-actually laid the foundation of Dice DB.
+[Arpit Bhayani](https://arpitbhayani.me) started building DiceDB to understand [Redis](https://redis.io/) better. He compiled almost all of his learning in a course titled [Redis Internals](https://arpitbhayani.me/redis) that actually laid the foundation of DiceDB.
+
+DiceDB started as a re-implementation of Redis in Golang with the idea to build a DB from scratch and understand the micro-nuances that come with its implementation. The database does not aim to replace Redis; instead it aims to fit in and optimize itself for multi-core computations running on a single-threaded event loop.
 
 ## Why should you care?
 
@@ -30,54 +30,142 @@ Building a database from scratch has its own thrill, and you can leverage this t
 - [planned] Semi-persistent Storage
 - [planned] Efficient concurrency using Goroutines
 
-## Setting up
+## Requirements
 
-To run DiceDB locally, you will need
+- Go 1.17+ installed and on PATH
+- Linux or macOS (Darwin)
 
-1. [Golang](https://go.dev/)
-2. Any of the below supported platform environment:
-    1. [Linux based environment](https://en.wikipedia.org/wiki/Comparison_of_Linux_distributions)
-    2. [OSX (Darwin) based environment](https://en.wikipedia.org/wiki/MacOS)
+## Install and Run
 
+You can run DiceDB either from source or by installing a binary with the Go toolchain.
+
+- From source
+  - Clone the repository and run the server:
+    ```sh
+    git clone https://github.com/dicedb/dice
+    cd dice
+    go run main.go
+    ```
+  - Or build a binary and run it:
+    ```sh
+    go build -o dice
+    ./dice
+    ```
+
+- Install a binary via Go
+  - This installs a `dice` binary into your GOPATH/bin (make sure it is on PATH):
+    ```sh
+    go install github.com/dicedb/dice@latest
+    dice
+    ```
+
+By default, DiceDB binds to 0.0.0.0 on port 7379, so you can connect immediately with redis-cli on your machine.
+
+## Configuration
+
+The server supports a couple of flags:
+
+- --host (default: 0.0.0.0)
+- --port (default: 7379)
+
+Examples:
+
+```sh
+# Run from source on a different port
+
+go run main.go --host 127.0.0.1 --port 6380
+
+# Run the installed binary on a different host/port
+
+dice --host 127.0.0.1 --port 6380
 ```
-$ git clone https://github.com/dicedb/dice
-$ cd dice
-$ go run main.go
+
+## Quickstart (redis-cli)
+
+1) Start the server (from source or installed binary):
+
+```sh
+# From source
+
+go run main.go
+
+# Or with the installed binary
+
+dice
 ```
 
-## Dice in action
+2) Connect using redis-cli (or any Redis client library):
 
-Because Dice speaks Redis' dialect, you can connect to it with any Redis Client and the simplest way it to use a [Redis CLI](https://redis.io/docs/manual/cli/). Programmatically, depending on the language you prefer, you can use your favourite Redis library to connect.
+```sh
+redis-cli -p 7379
+```
+
+3) Try some basic commands:
+
+```text
+127.0.0.1:7379> PING
+PONG
+127.0.0.1:7379> SET k v
+OK
+127.0.0.1:7379> GET k
+"v"
+```
+
+How it works (at a glance):
+
+```text
+┌──────────────────┐      ┌────────────────────┐      ┌────────────────────┐
+│ User / redis-cli │ ───▶ │ server.RunAsyncTCP │ ───▶ │ RESP parser/decoder │
+└──────────────────┘      │  (TCP on :7379)    │      └─────────┬──────────┘
+                          └──────────┬─────────┘                │
+                                     │                          │ RedisCmd
+                                     ▼                          ▼
+                          ┌────────────────────┐      ┌────────────────────┐
+                          │ Command handlers   │ ───▶ │ In-memory store    │
+                          │ (PING/SET/GET/…)   │      │ (core/store.go)    │
+                          └────────────────────┘      └────────────────────┘
+```
+
+## Advanced examples and utilities
+
+See [DOC.md](DOC.md) for:
+- Pipelining examples (compose multiple RESP commands in one TCP write)
+- Storm utilities for generating load
+- Monitoring with Prometheus/redis_exporter
+
+Run the Storm SET generator:
+
+```sh
+go run storm/set/main.go
+```
 
 ## Running Tests
 
 To run all the unit tests fire the following command
 
 ```sh
-$ go test ./...
+go test ./...
 ```
 
 ### Running a single test
 
 ```sh
-$ go test -timeout 30s -run <pattern> <package path>
-$ go test -timeout 30s -run ^TestByteList$ ./...
+go test -timeout 30s -run <pattern> <package path>
+
+go test -timeout 30s -run ^TestByteList$ ./...
 ```
 
 ## Running Benchmark
 
 ```sh
-$ go test -test.bench <pattern>
-$ go test -test.bench BenchmarkListRedis
+go test -test.bench <pattern>
+
+go test -test.bench BenchmarkListRedis
 ```
 
 ## Getting Started
 
 To get started with building and contributing to DiceDB, please refer to the [issues](https://github.com/DiceDB/dice/issues) created in this repository.
-
-## The story
-
-DiceDB started as a re-implementation of Redis in Golang and the idea was to - build a DB from scratch and understand the micro-nuances that comes with its implementation. The database does not aim to replace Redis, instead it will fit in and optimize itself for multi-core computations running on a single-threaded event loop.
 
 ## How to contribute
 
